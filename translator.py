@@ -86,7 +86,8 @@ def translate_sermon(input_path: str, output_dir: str) -> str:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     logger.info("Extracting audio from %s", input_path)
-    audio = AudioSegment.from_file(input_path, format="mp4")
+    # No forced format: FFmpeg detects MP4, M4A (WhatsApp audio), OGG/Opus voice notes, MP3, etc.
+    audio = AudioSegment.from_file(input_path)
 
     if len(audio) < 2000:
         raise ValueError("The uploaded recording is too short or contains no usable audio.")

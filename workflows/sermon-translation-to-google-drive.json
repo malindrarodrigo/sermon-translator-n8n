@@ -4,14 +4,14 @@
     {
       "parameters": {
         "formTitle": "Sinhala Sermon Translation",
-        "formDescription": "Upload an MP4 sermon recording. The English translation will be saved to Google Drive.",
+        "formDescription": "Upload a sermon recording (MP4 video or audio such as WhatsApp M4A/Opus, MP3, WAV). The English translation will be saved as a Google Doc.",
         "formFields": {
           "values": [
             {
-              "fieldLabel": "Sermon MP4",
+              "fieldLabel": "Sermon Recording",
               "fieldName": "sermon_file",
               "fieldType": "file",
-              "acceptFileTypes": ".mp4",
+              "acceptFileTypes": ".mp4,.m4a,.mov,.mkv,.webm,.3gp,.mp3,.aac,.wav,.ogg,.opus,.oga,.flac,.amr,.wma",
               "requiredField": true
             }
           ]
@@ -50,8 +50,8 @@
         "options": {
           "response": {
             "response": {
-              "responseFormat": "file",
-              "outputPropertyName": "data"
+              "responseFormat": "text",
+              "outputPropertyName": "translation"
             }
           },
           "timeout": 7200000
@@ -71,24 +71,7 @@
     },
     {
       "parameters": {
-        "resource": "file",
-        "operation": "upload",
-        "inputDataFieldName": "data",
-        "name": "={{ $binary.data.fileName || 'sermon_translation.txt' }}",
-        "options": {}
-      },
-      "id": "c3c3c3c3-3333-4333-8333-333333333333",
-      "name": "Upload Translation to Google Drive",
-      "type": "n8n-nodes-base.googleDrive",
-      "typeVersion": 3,
-      "position": [
-        800,
-        300
-      ]
-    },
-    {
-      "parameters": {
-        "content": "SETUP REQUIRED AFTER IMPORT\n\n1. Open the Google Drive node and select your Google Drive OAuth credential.\n2. Select the destination folder in the Google Drive node if you want a dedicated folder. Otherwise it uploads to Drive root.\n3. Open the Translate node and select a Header Auth credential: Name X-API-Key, Value = the translator's TRANSLATOR_API_KEY.\n4. Activate the workflow and use the Form URL.",
+        "content": "SETUP REQUIRED AFTER IMPORT\n\n1. Enable the Google Docs API in Google Cloud, then create a Google Docs OAuth2 credential in n8n (same Client ID/Secret as Drive).\n2. Select that credential on Create Google Doc and Insert Translation Text, and choose the destination folder on Create Google Doc.\n3. Open the Translate node and select a Header Auth credential: Name X-API-Key, Value = the translator's TRANSLATOR_API_KEY.\n4. Activate the workflow and use the Form URL.",
         "height": 250,
         "width": 430,
         "color": 5
@@ -100,6 +83,46 @@
       "position": [
         500,
         40
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "driveId": "myDrive",
+        "folderId": "root",
+        "title": "={{ Object.values($('Upload Sermon MP4').item.binary)[0].fileName.replace(/\\.[^.]+$/, '') }}_ts"
+      },
+      "id": "c3c3c3c3-3333-4333-8333-333333333333",
+      "name": "Create Google Doc",
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "object": "text",
+              "action": "insert",
+              "locationChoice": "endOfSegmentLocation",
+              "text": "={{ $('Translate Sermon with Gemini').item.json.translation }}"
+            }
+          ]
+        }
+      },
+      "id": "d4d4d4d4-4444-4444-8444-444444444444",
+      "name": "Insert Translation Text",
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        1060,
+        300
       ]
     }
   ],
@@ -119,7 +142,18 @@
       "main": [
         [
           {
-            "node": "Upload Translation to Google Drive",
+            "node": "Create Google Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Google Doc": {
+      "main": [
+        [
+          {
+            "node": "Insert Translation Text",
             "type": "main",
             "index": 0
           }

@@ -22,6 +22,12 @@ app = FastAPI(
 
 API_KEY = os.getenv("TRANSLATOR_API_KEY", "")
 
+# Audio/video containers FFmpeg can decode; includes WhatsApp audio (.m4a) and voice notes (.opus/.ogg).
+ALLOWED_EXTENSIONS = {
+    ".mp4", ".m4a", ".mov", ".mkv", ".webm", ".3gp",
+    ".mp3", ".aac", ".wav", ".ogg", ".opus", ".oga", ".flac", ".amr", ".wma",
+}
+
 
 def remove_temp_dir(path: str):
     shutil.rmtree(path, ignore_errors=True)
@@ -75,8 +81,11 @@ async def translate(
     else:
         original_name = _filename_from_headers(request)
 
-    if Path(original_name).suffix.lower() != ".mp4":
-        raise HTTPException(status_code=400, detail=f"Please upload an MP4 file (got '{original_name}').")
+    if Path(original_name).suffix.lower() not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type '{original_name}'. Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}.",
+        )
 
     temp_dir = tempfile.mkdtemp(prefix="sermon-")
     input_path = os.path.join(temp_dir, original_name)
