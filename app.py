@@ -2,10 +2,13 @@ import os
 import shutil
 import tempfile
 import logging
+import re
 from pathlib import Path
+from urllib.parse import unquote
 
-from fastapi import FastAPI, UploadFile, File, Header, HTTPException, BackgroundTasks
+from fastapi import FastAPI, Header, HTTPException, BackgroundTasks, Request
 from fastapi.responses import FileResponse
+from starlette.datastructures import UploadFile as StarletteUploadFile
 from translator import translate_sermon
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
@@ -29,36 +32,65 @@ def health():
     return {"status": "healthy", "service": "sermon-translator"}
 
 
+def _filename_from_headers(request: Request) -> str:
+    """Filename for a raw-body upload: ?filename=, X-Filename, or Content-Disposition."""
+    name = request.query_params.get("filename") or request.headers.get("x-filename")
+    if not name:
+        disposition = request.headers.get("content-disposition", "")
+        match = re.search(r'filename\*?=(?:UTF-8\'\')?"?([^";]+)"?', disposition, re.IGNORECASE)
+        if match:
+            name = unquote(match.group(1))
+    return Path(name or "sermon.mp4").name
+
+
 @app.post("/translate")
 async def translate(
+    request: Request,
     background_tasks: BackgroundTasks,
-    file: UploadFile = File(...),
     x_api_key: str = Header(default="", alias="X-API-Key"),
 ):
+    """Accepts the MP4 either as multipart form-data (any field name; the first
+    file part is used) or as a raw binary request body."""
     if API_KEY and x_api_key != API_KEY:
         raise HTTPException(status_code=401, detail="Invalid API key.")
 
-    original_name = Path(file.filename or "sermon.mp4").name
+    max_mb = os.getenv("MAX_UPLOAD_MB", "1000")
+    max_bytes = int(max_mb) * 1024 * 1024
+    content_type = request.headers.get("content-type", "").lower()
+
+    upload = None
+    if content_type.startswith("multipart/form-data"):
+        form = await request.form()
+        upload = next((v for v in form.values() if isinstance(v, StarletteUploadFile)), None)
+        if upload is None:
+            raise HTTPException(
+                status_code=400,
+                detail="No file found in the form-data body. In n8n, add a body parameter of type "
+                       "'n8n Binary File' whose Input Data Field Name matches the form's binary property.",
+            )
+        original_name = Path(upload.filename or "sermon.mp4").name
+    else:
+        original_name = _filename_from_headers(request)
+
     if Path(original_name).suffix.lower() != ".mp4":
-        raise HTTPException(status_code=400, detail="Please upload an MP4 file.")
+        raise HTTPException(status_code=400, detail=f"Please upload an MP4 file (got '{original_name}').")
 
     temp_dir = tempfile.mkdtemp(prefix="sermon-")
     input_path = os.path.join(temp_dir, original_name)
 
     try:
-        max_bytes = int(os.getenv("MAX_UPLOAD_MB", "1000")) * 1024 * 1024
         total = 0
         with open(input_path, "wb") as destination:
-            while True:
-                chunk = await file.read(1024 * 1024)
+            if upload is not None:
+                chunks = _iter_upload(upload)
+            else:
+                chunks = request.stream()
+            async for chunk in chunks:
                 if not chunk:
-                    break
+                    continue
                 total += len(chunk)
                 if total > max_bytes:
-                    raise HTTPException(
-                        status_code=413,
-                        detail=f"Upload exceeds MAX_UPLOAD_MB={os.getenv('MAX_UPLOAD_MB', '1000')}."
-                    )
+                    raise HTTPException(status_code=413, detail=f"Upload exceeds MAX_UPLOAD_MB={max_mb}.")
                 destination.write(chunk)
 
         if total == 0:
@@ -84,4 +116,13 @@ async def translate(
         remove_temp_dir(temp_dir)
         raise HTTPException(status_code=500, detail=f"Translation failed: {str(exc)}")
     finally:
-        await file.close()
+        if upload is not None:
+            await upload.close()
+
+
+async def _iter_upload(upload: StarletteUploadFile):
+    while True:
+        chunk = await upload.read(1024 * 1024)
+        if not chunk:
+            break
+        yield chunk
