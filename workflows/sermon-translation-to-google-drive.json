@@ -1,0 +1,145 @@
+{
+  "name": "Sinhala Sermon Translation to Google Drive",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Sinhala Sermon Translation",
+        "formDescription": "Upload an MP4 sermon recording. The English translation will be saved to Google Drive.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Sermon MP4",
+              "fieldName": "sermon_file",
+              "fieldType": "file",
+              "acceptFileTypes": ".mp4",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1a1a1a1-1111-4111-8111-111111111111",
+      "name": "Upload Sermon MP4",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        260,
+        300
+      ],
+      "webhookId": "sermon-translation-upload"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://translator:8000/translate",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.TRANSLATOR_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "n8nBinaryFile",
+              "name": "file",
+              "inputDataFieldName": "sermon_file"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          },
+          "timeout": 7200000
+        }
+      },
+      "id": "b2b2b2b2-2222-4222-8222-222222222222",
+      "name": "Translate Sermon with Gemini",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 10000
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "upload",
+        "inputDataFieldName": "data",
+        "name": "={{ $binary.data.fileName || 'sermon_translation.txt' }}",
+        "options": {}
+      },
+      "id": "c3c3c3c3-3333-4333-8333-333333333333",
+      "name": "Upload Translation to Google Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "SETUP REQUIRED AFTER IMPORT\n\n1. Open the Google Drive node and select your Google Drive OAuth credential.\n2. Select the destination folder in the Google Drive node if you want a dedicated folder. Otherwise it uploads to Drive root.\n3. Confirm the X-API-Key expression can read TRANSLATOR_API_KEY from the n8n container environment. If your n8n configuration restricts environment access in expressions, replace the value with a Header Auth credential or a stored n8n variable.\n4. Activate the workflow and use the Form URL.",
+        "height": 250,
+        "width": 430,
+        "color": 5
+      },
+      "id": "d4d4d4d4-4444-4444-8444-444444444444",
+      "name": "Read Me - One-time Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        500,
+        40
+      ]
+    }
+  ],
+  "connections": {
+    "Upload Sermon MP4": {
+      "main": [
+        [
+          {
+            "node": "Translate Sermon with Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Translate Sermon with Gemini": {
+      "main": [
+        [
+          {
+            "node": "Upload Translation to Google Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveExecutionProgress": true
+  },
+  "versionId": "00000000-0000-4000-8000-000000000001",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
