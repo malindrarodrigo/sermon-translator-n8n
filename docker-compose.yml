@@ -1,29 +1,15 @@
-services:
-  n8n:
-    image: n8nio/n8n:latest
-    container_name: sermon-n8n
-    restart: unless-stopped
-    ports:
-      - "5678:5678"
-    environment:
-      - N8N_HOST=${N8N_HOST:-localhost}
-      - N8N_PORT=5678
-      - N8N_PROTOCOL=${N8N_PROTOCOL:-http}
-      - WEBHOOK_URL=${WEBHOOK_URL:-http://localhost:5678/}
-      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE:-Asia/Colombo}
-      - TZ=${GENERIC_TIMEZONE:-Asia/Colombo}
-      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
-      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
-      - N8N_RUNNERS_ENABLED=true
-      - N8N_PAYLOAD_SIZE_MAX=${N8N_PAYLOAD_SIZE_MAX:-1024}
-      - EXECUTIONS_DATA_PRUNE=true
-      - EXECUTIONS_DATA_MAX_AGE=${EXECUTIONS_DATA_MAX_AGE:-168}
-    volumes:
-      - n8n_data:/home/node/.n8n
-    depends_on:
-      translator:
-        condition: service_healthy
+# Hostinger Docker Manager deployment: translator API only.
+# Your n8n already runs as the Docker Manager project "n8n-de2l".
+# This joins that project's network under the alias "translator", so the
+# workflow URL http://translator:8000/translate works unchanged.
+# No port is published: only containers on the n8n network can reach the API.
+#
+# Set GEMINI_API_KEY and TRANSLATOR_API_KEY in Docker Manager's environment
+# variables (never commit real values).
+#
+# For a full local stack (n8n + translator), use docker-compose.local.yml.
 
+services:
   translator:
     build:
       context: .
@@ -46,6 +32,12 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    networks:
+      n8n_net:
+        aliases:
+          - translator
 
-volumes:
-  n8n_data:
+networks:
+  n8n_net:
+    external: true
+    name: n8n-de2l_default
