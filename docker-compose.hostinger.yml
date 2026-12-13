@@ -1,0 +1,34 @@
+# Translator API only, for a Hostinger VPS that already runs n8n.
+# It joins n8n's existing Docker network under the alias "translator",
+# so the workflow URL http://translator:8000/translate works unchanged.
+# No port is published: the API is reachable only from containers on that network.
+#
+# Usage:  docker compose -f docker-compose.hostinger.yml up -d --build
+# Requires N8N_NETWORK in .env (the network your n8n container is on).
+
+services:
+  translator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sermon-translator-api
+    restart: unless-stopped
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.8-flash}
+      - TRANSLATOR_API_KEY=${TRANSLATOR_API_KEY}
+      - MAX_UPLOAD_MB=${MAX_UPLOAD_MB:-1000}
+      - GEMINI_FILE_PROCESS_TIMEOUT_SECONDS=${GEMINI_FILE_PROCESS_TIMEOUT_SECONDS:-1800}
+      - GEMINI_GENERATION_ATTEMPTS=${GEMINI_GENERATION_ATTEMPTS:-3}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    expose:
+      - "8000"
+    networks:
+      n8n_net:
+        aliases:
+          - translator
+
+networks:
+  n8n_net:
+    external: true
+    name: ${N8N_NETWORK:?Set N8N_NETWORK in .env to the Docker network of your n8n container}
