@@ -63,10 +63,13 @@ async def translate(
         form = await request.form()
         upload = next((v for v in form.values() if isinstance(v, StarletteUploadFile)), None)
         if upload is None:
+            received = [f"{k} (text, {len(str(v))} chars)" for k, v in form.multi_items()] or ["nothing"]
+            logger.warning("Form-data without a file part. Received: %s", ", ".join(received))
             raise HTTPException(
                 status_code=400,
-                detail="No file found in the form-data body. In n8n, add a body parameter of type "
-                       "'n8n Binary File' whose Input Data Field Name matches the form's binary property.",
+                detail="No file found in the form-data body. Received: " + ", ".join(received) + ". "
+                       "In n8n, set Body Content Type to 'n8n Binary File' and Input Data Field Name "
+                       "to the form's binary property (e.g. Sermon_MP4).",
             )
         original_name = Path(upload.filename or "sermon.mp4").name
     else:

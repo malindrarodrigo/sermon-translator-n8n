@@ -32,26 +32,21 @@
       "parameters": {
         "method": "POST",
         "url": "http://translator:8000/translate",
-        "sendHeaders": true,
-        "headerParameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
           "parameters": [
             {
-              "name": "X-API-Key",
-              "value": "={{ $env.TRANSLATOR_API_KEY }}"
+              "name": "filename",
+              "value": "={{ $binary[Object.keys($binary)[0]].fileName }}"
             }
           ]
         },
+        "sendHeaders": false,
         "sendBody": true,
-        "contentType": "multipart-form-data",
-        "bodyParameters": {
-          "parameters": [
-            {
-              "parameterType": "n8nBinaryFile",
-              "name": "file",
-              "inputDataFieldName": "sermon_file"
-            }
-          ]
-        },
+        "contentType": "binaryData",
+        "inputDataFieldName": "={{ Object.keys($binary)[0] }}",
         "options": {
           "response": {
             "response": {
@@ -93,7 +88,7 @@
     },
     {
       "parameters": {
-        "content": "SETUP REQUIRED AFTER IMPORT\n\n1. Open the Google Drive node and select your Google Drive OAuth credential.\n2. Select the destination folder in the Google Drive node if you want a dedicated folder. Otherwise it uploads to Drive root.\n3. Confirm the X-API-Key expression can read TRANSLATOR_API_KEY from the n8n container environment. If your n8n configuration restricts environment access in expressions, replace the value with a Header Auth credential or a stored n8n variable.\n4. Activate the workflow and use the Form URL.",
+        "content": "SETUP REQUIRED AFTER IMPORT\n\n1. Open the Google Drive node and select your Google Drive OAuth credential.\n2. Select the destination folder in the Google Drive node if you want a dedicated folder. Otherwise it uploads to Drive root.\n3. Open the Translate node and select a Header Auth credential: Name X-API-Key, Value = the translator's TRANSLATOR_API_KEY.\n4. Activate the workflow and use the Form URL.",
         "height": 250,
         "width": 430,
         "color": 5
